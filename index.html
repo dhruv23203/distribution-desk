@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Distribution Desk</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: operations console. Fixed left rail of desks, one working view at a time, summary first, records below. */
+:root {
+  --bg: #f3f6f4; --surface: #ffffff; --sunken: #eaf0ec; --ink: #16231b; --muted: #5a6b61; --line: #d8e2db;
+  --accent: #0d7a3d; --accent-ink: #ffffff; --accent-soft: #e1f1e7;
+  --warn: #a85a06; --warn-soft: #fdf0dc; --crit: #b3261e; --crit-soft: #fbe6e4; --info: #2d5e9c; --info-soft: #e5eef9;
+  --series-a: #5f6b66; --series-b: #0d7a3d;
+  --f-display: "Archivo", "Segoe UI", system-ui, sans-serif;
+  --f-body: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 8px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1511; --surface: #151f19; --sunken: #1b2720; --ink: #e4ede7; --muted: #9bb0a3; --line: #27372d;
+  --accent: #46bf78; --accent-ink: #0b1710; --accent-soft: #173323;
+  --warn: #e3a24d; --warn-soft: #34260f; --crit: #f08b83; --crit-soft: #3b1b19; --info: #8fb6ec; --info-soft: #1a2a40;
+  --series-a: #9aa8a0; --series-b: #46bf78; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0e1511; --surface: #151f19; --sunken: #1b2720; --ink: #e4ede7; --muted: #9bb0a3; --line: #27372d;
+  --accent: #46bf78; --accent-ink: #0b1710; --accent-soft: #173323;
+  --warn: #e3a24d; --warn-soft: #34260f; --crit: #f08b83; --crit-soft: #3b1b19; --info: #8fb6ec; --info-soft: #1a2a40;
+  --series-a: #9aa8a0; --series-b: #46bf78; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 var(--f-body); margin: 0; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mono, td.num, .num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brand { display: flex; align-items: baseline; gap: 10px; }
+.brand b { font: 700 18px/1 var(--f-display); letter-spacing: .01em; }
+.brand span { color: var(--muted); font-size: 12.5px; }
+.ctx { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-left: auto; }
+.ctx label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; display: flex; gap: 6px; align-items: center; }
+select, input[type=search], textarea { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+.role { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 3px 10px; font-weight: 600; font-size: 12.5px; }
+.shell { display: grid; grid-template-columns: 210px minmax(0, 1fr); min-height: calc(100vh - 56px); }
+.rail { border-right: 1px solid var(--line); background: var(--surface); padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; }
+.rail a { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 6px; color: var(--ink); text-decoration: none; font-weight: 500; }
+.rail a:hover { background: var(--sunken); }
+.rail a[aria-current="page"] { background: var(--accent); color: var(--accent-ink); }
+.rail small { color: var(--muted); font-size: 11.5px; padding: 12px 10px 2px; text-transform: uppercase; letter-spacing: .07em; }
+.badge { font: 500 11.5px/1 var(--f-mono); background: var(--sunken); color: var(--ink); border-radius: 999px; padding: 3px 7px; }
+.rail a[aria-current="page"] .badge { background: rgba(255,255,255,.2); color: inherit; }
+main { min-width: 0; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 18px; }
+h1 { font: 700 22px/1.2 var(--f-display); margin: 0; text-wrap: balance; }
+h2 { font: 600 15px/1.3 var(--f-display); margin: 0; letter-spacing: .01em; }
+.sub { color: var(--muted); margin: 2px 0 0; max-width: 75ch; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tile .k { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.tile .v { font: 600 22px/1.15 var(--f-mono); font-variant-numeric: tabular-nums; }
+.tile .d { font-size: 12.5px; color: var(--muted); }
+.good { color: var(--accent); } .bad { color: var(--crit); } .warnc { color: var(--warn); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.split.wide { grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); }
+.tw { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th { text-align: left; font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); background: var(--sunken); padding: 7px 10px; white-space: nowrap; position: sticky; top: 0; }
+td { padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; }
+td.num, th.num { text-align: right; }
+tbody tr[data-pick] { cursor: pointer; }
+tbody tr[data-pick]:hover { background: var(--sunken); }
+tbody tr.sel { background: var(--accent-soft); }
+.chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.c-ok { background: var(--accent-soft); color: var(--accent); }
+.c-warn { background: var(--warn-soft); color: var(--warn); }
+.c-crit { background: var(--crit-soft); color: var(--crit); }
+.c-info { background: var(--info-soft); color: var(--info); }
+.c-mute { background: var(--sunken); color: var(--muted); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 500; }
+.btn:hover { background: var(--sunken); }
+.btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.pri:hover { filter: brightness(1.06); }
+.btn.dan { color: var(--crit); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: 5px 10px; cursor: pointer; border-right: 1px solid var(--line); }
+.seg button:last-child { border-right: 0; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.card { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; }
+.card.done { opacity: .72; }
+.redirect-evidence { grid-column: 1 / -1; min-width: 0; border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; display: grid; gap: 6px; }
+.redirect-evidence label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.redirect-evidence input[type="number"] { width: 6rem; }
+.redirect-evidence input[type="text"], .redirect-evidence input[data-red-evidence] { width: min(100%, 20rem); }
+.redirect-evidence p { margin: 0; }
+
+.card h3 { margin: 0; font: 600 14.5px/1.3 var(--f-body); }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); font-size: 12.5px; }
+.facts b { color: var(--ink); font-weight: 600; font-family: var(--f-mono); }
+.sugg { grid-column: 1 / -1; background: var(--accent-soft); border-radius: 6px; padding: 8px 10px; font-size: 13px; }
+.acts { display: flex; gap: 8px; align-items: start; flex-wrap: wrap; justify-content: flex-end; }
+dl.kv { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 6px 12px; margin: 0; font-size: 13px; }
+dl.kv dt { color: var(--muted); }
+dl.kv dd { margin: 0; }
+.steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0; }
+.steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: start; }
+.steps li:first-child { border-top: 0; }
+.dot { width: 22px; height: 22px; border-radius: 50%; background: var(--sunken); color: var(--muted); display: grid; place-items: center; font: 600 11.5px/1 var(--f-mono); }
+.dot.on { background: var(--accent); color: var(--accent-ink); }
+.dot.w { background: var(--warn); color: var(--surface); }
+.chain { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px; }
+.chain div { background: var(--sunken); border-radius: 6px; padding: 8px 10px; font-size: 12.5px; }
+.chain div b { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.chain div.hl { background: var(--warn-soft); }
+.chain div.ok { background: var(--accent-soft); }
+input[type=range] { width: 160px; accent-color: var(--accent); }
+.ctl { display: flex; flex-direction: column; gap: 2px; font-size: 12.5px; color: var(--muted); }
+.ctl output { font: 600 13px var(--f-mono); color: var(--ink); }
+.note { font-size: 12.5px; color: var(--muted); }
+.say { margin: 0; background: var(--info-soft); color: var(--ink); border-left: 4px solid var(--info); border-radius: 6px; padding: 10px 14px; font-size: 15px; line-height: 1.45; }
+.say b { color: var(--info); font-weight: 600; margin-right: 4px; }
+.toast { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 8px; font-size: 13px; max-width: min(420px, calc(100vw - 32px)); z-index: 20; }
+svg text { fill: var(--muted); font: 11px var(--f-body); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; font-size: 12.5px; color: var(--muted); }
+@media (max-width: 900px) {
+  .shell { grid-template-columns: minmax(0, 1fr); }
+  .rail { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; }
+  .rail small { display: none; }
+  .rail a { white-space: nowrap; }
+  .split, .split.wide { grid-template-columns: minmax(0, 1fr); }
+  dl.kv { grid-template-columns: minmax(0, 1fr); }
+  .ctx { margin-left: 0; }
+}
+@media (prefers-reduced-motion: no-preference) { .toast { transition: opacity .2s; } }
+</style>
+</head>
+<body>
+
+
+<header class="top">
+  <div class="brand"><b>Distribution Desk</b><span>Pilot · T04 Rajasthan West + T05 UP West</span></div>
+  <div class="ctx">
+    <label for="wk">Replay week <select id="wk"></select></label>
+    <label for="say-toggle"><input id="say-toggle" type="checkbox" checked> Screen notes</label>
+    <span class="role" id="role">MGR05 · Sales manager</span>
+  </div>
+</header>
+<div class="shell">
+  <nav class="rail" aria-label="Desks">
+    <small>Daily</small>
+    <a href="#today" data-v="today">Today</a>
+    <a href="#redirects" data-v="redirects">Redirects <span class="badge" id="b-redirects">0</span></a>
+    <a href="#exceptions" data-v="exceptions">Exceptions <span class="badge" id="b-exceptions">0</span></a>
+    <a href="#scheme" data-v="scheme">Scheme payouts <span class="badge" id="b-scheme">0</span></a>
+    <small>Weekly</small>
+    <a href="#orders" data-v="orders">Order desk</a>
+    <a href="#xsell" data-v="xsell">Cross-sell test <span class="badge" id="b-xsell">0</span></a>
+    <a href="#lab" data-v="lab">Constraint lab</a>
+    <small>Control</small>
+    <a href="#evidence" data-v="evidence">Evidence and model</a>
+    <a href="#audit" data-v="audit">Audit log <span class="badge" id="b-audit">0</span></a>
+  </nav>
+  <main id="view" aria-live="polite"><p class="note">Loading pilot records…</p></main>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+
+<script>
+const VIEWS = ['today', 'redirects', 'exceptions', 'scheme', 'orders', 'xsell', 'lab', 'evidence', 'audit'];
+// One line per screen: what the screen does
+const SAY = {
+  today: 'This screen shows only the decisions that need a person this week; rules check every record in the background.',
+  redirects: 'This screen re-books an unfilled order with the outlet\'s other authorised distributor in the same city, only with evidence and within real limits.',
+  exceptions: 'This screen queues cross-territory sales without a valid approval, with the permission, evidence needed and owner; delivery is never blocked.',
+  scheme: 'This screen rebuilds each invoice line\'s entitlement from the scheme rules and pays it once; a duplicate claim pays zero.',
+  orders: 'This screen calculates next week\'s order from the forecast and caps it by credit and storage; change a constraint and it recalculates.',
+  xsell: 'This screen runs cross-sell as a 50/50 test, logs every pitch result and measures conversion against the control arm.',
+  lab: 'This screen shows how stock, fill and NPV change when the safety factor, adoption or another constraint changes.',
+  evidence: 'This screen shows the proof: at the same 99% fill, our model holds 4.2 points less stock than rules alone in all four test windows.',
+  audit: 'This screen logs every decision against its record, and a repeated upload is ignored, so a retry never creates a second sale.'
+};
+const ROLES = { today: 'MGR05 · Sales manager', redirects: 'MGR05 · Sales manager', exceptions: 'MGR04 / MGR05 · Territory managers', scheme: 'Finance controller', orders: 'Regional supply planner', xsell: 'Salesperson · T04 / T05', lab: 'Steering group', evidence: 'Steering group · jury', audit: 'Internal audit' };
+const S = { d: null, week: '2026-06-08', red: {}, q: {}, cl: {}, orders: {}, audit: [], keys: new Set(), sel: { q: null, cl: null }, filt: { tier: 'all', terr: 'all', scope: 'week', scheme: 'SC02', flag: 'flagged', page: 0 }, synced: false, sync: null, z: 1.28, ord: { dist: 'D054', z: 1.28, cut: 0, lt: 0 }, inv: { adopt: 70, sav: 100, ramp: 50, c04: true, xs: false }, xs: { conv: 30, city: 'all', arm: 'Test', page: 0, out: {} } };
+const $ = s => document.querySelector(s);
+const view = $('#view');
+const inr = n => Math.round(n).toLocaleString('en-IN');
+const lakh = n => (n / 1e5).toLocaleString('en-IN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' L';
+const pct = (n, d = 1) => (n * 100).toFixed(d) + '%';
+const sgn = (n, d = 1) => (n > 0 ? '+' : '') + (n * 100).toFixed(d) + '%';
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dsh = s => { const [y, m, d] = s.split('-'); return +d + ' ' + MON[+m - 1]; };
+const addDays = (s, n) => { const t = new Date(s + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+const days = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 864e5);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let P = {}, DIST = {};
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 3200); }
+function hash(s) { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ('0000000' + (h >>> 0).toString(16)).slice(-8); }
+function log(user, action, key, detail) {
+  const id = hash(action + '|' + key);
+  if (S.keys.has(id)) { toast('Already recorded (event ' + id + '). Duplicate ignored.'); return false; }
+  S.keys.add(id);
+  const v = S.audit.filter(e => e.key === key).length + 1;
+  S.audit.unshift({ id, t: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), user, action, key, v, detail });
+  $('#b-audit').textContent = S.audit.length;
+  return true;
+}
+
+// ---------- scheme engine: entitlement rebuilt from rules, payout capped at unique entitlement
+let CL = [];
+function buildClaims() {
+  const R = {}; S.d.rules.forEach(r => R[r[0]] = { cat: r[1], s: r[2], e: r[3], min: r[4], rate: r[5] });
+  const paid = {};
+  CL = S.d.claims.map(c => {
+    const [id, line, cdate, sch, idate, cat, cases, onInv, claimed, paidHist, status, crCut, crAll, cn, cnDate, outlet, dist, sku] = c;
+    const r = R[sch];
+    const ent = (r && cat === r.cat && idate >= r.s && idate <= r.e && cases >= r.min) ? cases * r.rate : 0;
+    const already = paid[line] || 0;
+    const payable = Math.max(0, Math.min(claimed, ent - already));
+    paid[line] = already + payable;
+    const flag = already > 0 && already >= ent ? 'Duplicate' : (claimed > ent ? 'Over-claim' : 'OK');
+    const evid = onInv + crCut;
+    return { id, line, cdate, sch, idate, cat, cases, onInv, claimed, paidHist, status, crCut, crAll, cn, cnDate, outlet, dist, sku, ent, already, payable, flag, evid, avoided: Math.max(0, paidHist - payable) };
+  });
+  const seen = new Set();
+  CL.forEach(c => { c.first = !seen.has(c.line); seen.add(c.line); c.short = c.first ? Math.max(0, c.ent - c.evid) : 0;
+    c.state = c.ent === 0 ? 'Not eligible' : (c.evid >= c.ent ? 'Evidenced' : (c.evid > 0 ? 'Partial: owed' : 'No evidence: owed')); });
+}
+
+// ---------- order engine (same formulas as the Excel order desk)
+function orderCalc(dist, z, cut, lt) {
+  const d = DIST[dist]; const rows = S.d.orders[dist].map(([sku, F, sig, L, stock, partner, pstock]) => {
+    const Pp = 1 + (L + lt) / 7, Sx = F * Pp + z * sig * Math.sqrt(Pp), raw = Math.max(0, Sx - stock), rnd = Math.ceil(raw / 2) * 2, cost = P[sku].landed;
+    return { sku, F, sig, L, Pp, Sx, stock, raw, rnd, cost, partner, pstock };
+  });
+  const stockV = rows.reduce((a, r) => a + r.stock * r.cost, 0), ordV = rows.reduce((a, r) => a + r.rnd * r.cost, 0), ordC = rows.reduce((a, r) => a + r.rnd, 0);
+  const head = d.limit * (1 - cut) - d.used - stockV, room = d.cap - rows.reduce((a, r) => a + r.stock, 0);
+  const scale = Math.max(0, Math.min(1, ordV > 0 ? head / ordV : 1, ordC > 0 ? room / ordC : 1));
+  rows.forEach(r => { r.fin = Math.floor(r.rnd * scale / 2) * 2; r.cover = r.F > 0 ? (r.stock + r.fin) / r.F : 0; });
+  const bind = scale >= 1 ? 'None' : ((ordV > 0 ? head / ordV : 9) < (ordC > 0 ? room / ordC : 9) ? 'Credit' : 'Storage');
+  return { rows, stockV, ordV, ordC, head, room, scale, bind, finV: rows.reduce((a, r) => a + r.fin * r.cost, 0), finC: rows.reduce((a, r) => a + r.fin, 0) };
+}
+
+// ---------- helpers for week-scoped data
+const weekEnd = w => addDays(w, 6);
+const redWeek = () => S.d.redirects.filter(r => r[0] === S.week);
+const qItems = () => S.d.queue.map(r => ({ line: r[0], date: r[1], wk: r[2], dist: r[3], sup: r[4], outlet: r[5], out: r[6], cat: r[7], sku: r[8], cases: r[9], val: r[10], tier: r[11], border: r[12] }));
+let QI = [];
+const qStatus = l => (S.q[l.line] && S.q[l.line].status) || 'Open';
+const tierChip = t => ({ T1: '<span class="chip c-info">T1 auto-link</span>', T2: '<span class="chip c-warn">T2 lapsed</span>', T3: '<span class="chip c-warn">T3 other dates</span>', T4: '<span class="chip c-crit">T4 no history</span>' }[t]);
+const stChip = s => s === 'Open' ? '<span class="chip c-mute">Open</span>' : s.startsWith('Closed') || s.startsWith('Extension') ? `<span class="chip c-ok">${esc(s)}</span>` : s.startsWith('Escalated') ? `<span class="chip c-crit">${esc(s)}</span>` : `<span class="chip c-info">${esc(s)}</span>`;
+const flagChip = c => c.flag === 'Duplicate' ? '<span class="chip c-crit">Duplicate: block</span>' : c.flag === 'Over-claim' ? '<span class="chip c-warn">Over-claim</span>' : '<span class="chip c-ok">OK</span>';
+const stateChip = c => c.state === 'Evidenced' ? '<span class="chip c-ok">Evidenced</span>' : c.state === 'Not eligible' ? '<span class="chip c-mute">Not eligible</span>' : `<span class="chip c-warn">${c.state}</span>`;
+const claimWeek = () => CL.filter(c => c.cdate >= S.week && c.cdate <= weekEnd(S.week));
+
+function badges() {
+  $('#b-redirects').textContent = redWeek().filter(r => !S.red[key(r)]).length;
+  $('#b-exceptions').textContent = QI.filter(l => l.wk <= S.week && qStatus(l) === 'Open' && l.tier !== 'T1').length;
+  $('#b-scheme').textContent = claimWeek().filter(c => c.flag !== 'OK' && !S.cl[c.id]).length;
+  $('#b-xsell').textContent = S.d.xsell.filter(r => armOf(r[0]) === 'Test' && !S.xs.out[xsKey(r)]).length;
+}
+const key = r => r[0] + '|' + r[3] + '|' + r[4];
+
+// ---------- views
+function vToday() {
+  const t = S.d.meta.weeks.indexOf(S.week), s = S.d.series[t];
+  const fillA = s[4] / s[3], fillO = s[5] != null ? s[5] / s[3] : null;
+  const reds = redWeek(), unf = reds.reduce((a, r) => a + r[5] - r[6], 0), sugg = reds.reduce((a, r) => a + Math.min(r[5] - r[6], r[11]), 0);
+  const qw = QI.filter(l => l.wk === S.week), byT = { T1: 0, T2: 0, T3: 0, T4: 0 }; qw.forEach(l => byT[l.tier]++);
+  const cw = claimWeek(), fl = cw.filter(c => c.flag !== 'OK');
+  const valid = S.d.valid_by_week[S.week] || 0;
+  return `
+  <div><h1>Week of ${dsh(S.week)}: what needs a decision</h1>
+  <p class="sub">Replay of real pilot-territory records. Rules run on every invoice line; you only see what needs a person.</p></div>
+  <div class="tiles">
+    <div class="tile"><span class="k">Case fill, pilot</span><span class="v">${pct(fillA)}</span><span class="d">Our rule in replay: <b class="good">${fillO != null ? pct(fillO) : 'warm-up week'}</b></span></div>
+    <div class="tile"><span class="k">Closing stock, pilot</span><span class="v">₹${lakh(s[1])}</span><span class="d">Our rule: ${s[2] != null ? '₹' + lakh(s[2]) + ' <b class="good">(' + sgn(s[2] / s[1] - 1, 0) + ')</b>' : 'warm-up week'}</span></div>
+    <div class="tile"><span class="k">Redirects to approve</span><span class="v">${reds.length}</span><span class="d">${inr(sugg)} of ${inr(unf)} unfilled cases recoverable</span></div>
+    <div class="tile"><span class="k">New exceptions</span><span class="v">${qw.length - byT.T1}</span><span class="d">T2 ${byT.T2} · T3 ${byT.T3} · T4 ${byT.T4} · ${byT.T1} auto-linked</span></div>
+    <div class="tile"><span class="k">Boundary lines auto-cleared</span><span class="v">${valid}</span><span class="d">Valid approval on every field</span></div>
+    <div class="tile"><span class="k">Scheme claims flagged</span><span class="v">${fl.length}</span><span class="d">of ${cw.length} claims filed this week</span></div>
+  </div>
+  <div class="split">
+    <section class="panel"><div class="row" style="justify-content:space-between"><h2>Pilot closing stock, ₹ lakh</h2><span class="note"><span style="color:var(--series-a)">━</span> actual &nbsp; <span style="color:var(--series-b)">━</span> our rule (replay)</span></div>${chart(t)}
+      <p class="note">Spikes are the 8-weekly forward buy. The rule never orders above the order-up-to level, so they disappear.</p></section>
+    <section class="panel"><h2>Monday routine</h2><ol class="steps">
+      ${step(1, 'Approve same-city redirects', reds.length + ' suggestions, ' + inr(sugg) + ' cases', 'redirects', reds.length)}
+      ${step(2, 'Clear boundary exceptions', (qw.length - byT.T1) + ' new; nothing is blocked while you decide', 'exceptions', qw.length - byT.T1)}
+      ${step(3, 'Release scheme payouts', fl.length + ' flagged before payment', 'scheme', fl.length)}
+      ${step(4, 'Confirm next week\'s orders', 'Order-up-to within credit and storage caps', 'orders', 0)}
+      ${step(5, 'Check the pilot gate', 'Stop rules and the day-90 gate', 'lab', 0)}
+    </ol></section>
+  </div>`;
+}
+function step(n, h, d, v, c) { return `<li><span class="dot ${c ? 'w' : 'on'}">${n}</span><div><b>${h}</b><div class="note">${d}</div></div><a class="btn" href="#${v}">Open</a></li>`; }
+function chart(ti) {
+  const s = S.d.series, W = 640, H = 190, pl = 40, pr = 12, pt = 10, pb = 22;
+  const vals = s.flatMap(r => [r[1], r[2]].filter(x => x != null)), mx = Math.ceil(Math.max(...vals) / 5e6) * 5e6, mn = Math.floor(Math.min(...vals) / 5e6) * 5e6;
+  const x = i => pl + i * (W - pl - pr) / (s.length - 1), y = v => pt + (H - pt - pb) * (1 - (v - mn) / (mx - mn));
+  const path = k => s.map((r, i) => r[k] == null ? null : [x(i), y(r[k])]).filter(Boolean).map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  let g = '';
+  for (let v = mn; v <= mx; v += 5e6) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-width="1"/><text x="${pl - 6}" y="${y(v) + 4}" text-anchor="end">${(v / 1e5).toFixed(0)}</text>`;
+  [0, 4, 8, 13, 17, 21, 25].forEach(i => g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${dsh(s[i][0])}</text>`);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Pilot closing stock by week, actual versus our rule">${g}
+    <rect x="${x(ti) - 6}" y="${pt}" width="12" height="${H - pt - pb}" fill="var(--accent-soft)"/>
+    <path d="${path(1)}" fill="none" stroke="var(--series-a)" stroke-width="2"/><path d="${path(2)}" fill="none" stroke="var(--series-b)" stroke-width="2.5"/>
+    ${s[ti][2] != null ? `<circle cx="${x(ti)}" cy="${y(s[ti][2])}" r="4" fill="var(--series-b)" stroke="var(--surface)" stroke-width="2"/>` : ''}<circle cx="${x(ti)}" cy="${y(s[ti][1])}" r="4" fill="var(--series-a)" stroke="var(--surface)" stroke-width="2"/></svg>`;
+}
+
+function vRedirects() {
+  const reds = redWeek();
+  const tot = reds.reduce((a, r) => a + r[5] - r[6], 0);
+  let ok = 0, rec = 0; reds.forEach(r => { const d = S.red[key(r)]; if (d && d.dec === 'Approved') { ok++; rec += d.cases; } });
+  const contrib = reds.reduce((a, r) => { const d = S.red[key(r)]; return a + (d && d.dec === 'Approved' ? d.cases * P[r[4]].contrib : 0); }, 0);
+  const next = S.d.meta.weeks.find(w => w > S.week && S.d.redirects.some(r => r[0] === w));
+  return `<div><h1>Same-city redirects</h1><p class="sub">When an upstream short-shipment leaves a request unfilled, the outlet's other authorised distributor in the same city covers it. Confirm outlet permission, eligible lot, delivery cutoff, donor reserve and vehicle room before live use.</p></div>
+  <div class="tiles"><div class="tile"><span class="k">Unfilled this week</span><span class="v">${inr(tot)}</span><span class="d">cases across ${reds.length} distributor-SKUs</span></div>
+  <div class="tile"><span class="k">Approved</span><span class="v">${ok} / ${reds.length}</span><span class="d">${inr(rec)} cases approved in replay</span></div>
+  <div class="tile"><span class="k">Potential gross contribution</span><span class="v">₹${inr(contrib)}</span><span class="d">before redirect costs and donor stock protection</span></div></div>
+  ${reds.length ? '' : `<div class="panel"><p class="note">No shortfalls in T04/T05 this week.${next ? ` Next shortfall week: <button class="btn" data-act="goweek" data-w="${next}">${dsh(next)}</button>` : ''}</p></div>`}
+  <div style="display:flex;flex-direction:column;gap:10px">${reds.map(r => {
+    const [w, terr, city, dist, sku, req, bill, po, ord, rec2, partner, pst] = r, unf = req - bill, sg = Math.min(unf, pst), d = S.red[key(r)];
+    return `<article class="card ${d ? 'done' : ''}"><div><h3>${dist} · ${esc(P[sku].desc)} <span class="note">(${sku}) · ${city}, ${terr}</span></h3>
+      <div class="facts"><span>Requested <b>${req}</b></span><span>Billed <b>${bill}</b></span><span>Unfilled <b>${unf}</b></span><span>Upstream ${po}: <b>${rec2} of ${ord}</b> received (${pct(rec2 / ord, 0)})</span></div></div>
+      <div class="acts">${d ? `<span class="chip ${d.dec === 'Approved' ? 'c-ok' : 'c-mute'}">${d.dec}${d.dec === 'Approved' ? ' · ' + d.cases + ' cases' : ''}</span>` :
+      (sg ? `<button class="btn pri" data-act="red-ok" data-k="${key(r)}" data-cap="${sg}">Record replay decision</button>` : '<button class="btn" disabled>No partner stock</button>') + `<button class="btn" data-act="red-no" data-k="${key(r)}">${sg ? 'Reject' : 'Escalate to supply'}</button>`}</div>
+      ${sg && !d ? `<fieldset class="redirect-evidence"><legend>Replay evidence</legend>
+        <label>Outlet, permission and dispatch evidence reference <input data-red-evidence required maxlength="120"></label>
+        <label>Eligible cartons after donor reserve <input data-red-stock type="number" min="1" step="1" required></label>
+        <label>Vehicle room (cartons) <input data-red-room type="number" min="1" step="1" required></label>
+        <label><input data-red-confirm type="checkbox"> Permission, shelf life, cutoff and donor consent confirmed for this replay</label>
+        <p class="note">Use the actual pilot records for live decisions. Replay inputs illustrate the decision and remain in this session.</p>
+      </fieldset>` : ''}
+      <div class="sugg">${sg ? `Redirect <b>${sg}</b> cases to <b>${partner}</b> (same city, authorised for these outlets, ${pst} cases in weekly closing stock). Could cover ${pct(sg / unf, 0)} of the gap · ₹${inr(sg * P[sku].contrib)} contribution.` : `Partner ${partner} has no stock this week. Escalate the upstream cut to supply planning.`}</div></article>`; }).join('')}</div>`;
+}
+
+function vExceptions() {
+  const f = S.filt;
+  let items = QI.filter(l => (f.scope === 'week' ? l.wk === S.week : (l.wk <= S.week && qStatus(l) === 'Open')) && (f.tier === 'all' || l.tier === f.tier) && (f.terr === 'all' || l.out === f.terr));
+  const sel = QI.find(l => l.line === S.sel.q) || items[0];
+  if (sel) S.sel.q = sel.line;
+  const asof = weekEnd(S.week);
+  const segs = (name, opts, cur) => `<div class="seg" role="group" aria-label="${name}">${opts.map(([v, l]) => `<button data-act="filt" data-f="${name}" data-v="${v}" aria-pressed="${cur === v}">${l}</button>`).join('')}</div>`;
+  const valid = S.d.valid.filter(v => v[2] === S.week);
+  return `<div><h1>Territory exception queue</h1><p class="sub">Each cross-territory invoice line is matched to an approval on distributor, outlet, category and date. Lines that match clear automatically; the rest go to the outlet territory's manager with the evidence needed. Nothing is penalised automatically and no delivery is blocked.</p></div>
+  <div class="row">${segs('scope', [['week', 'This week'], ['open', 'All open to date']], f.scope)}${segs('tier', [['all', 'All tiers'], ['T1', 'T1'], ['T2', 'T2'], ['T3', 'T3'], ['T4', 'T4']], f.tier)}${segs('terr', [['all', 'Both'], ['T04', 'Outlet in T04'], ['T05', 'Outlet in T05'], ['T03', 'Outlet in T03']], f.terr)}</div>
+  <div class="split wide"><div class="tw" style="max-height:520px"><table><thead><tr><th>Invoice line</th><th>Date</th><th>Supplier → outlet</th><th class="num">Value ₹</th><th>Tier</th><th>Status</th><th class="num">Age</th></tr></thead><tbody>
+    ${items.slice(0, 200).map(l => `<tr data-pick="q" data-id="${l.line}" class="${sel && l.line === sel.line ? 'sel' : ''}"><td class="mono">${l.line}</td><td>${dsh(l.date)}</td><td class="mono">${l.dist} → ${l.outlet} (${l.out})</td><td class="num">${inr(l.val)}</td><td>${tierChip(l.tier)}</td><td>${stChip(qStatus(l))}</td><td class="num">${Math.max(0, days(addDays(l.date, 1), asof))} d</td></tr>`).join('') || '<tr><td colspan="7" class="note">Nothing in this view.</td></tr>'}
+  </tbody></table></div>
+  ${sel ? qDetail(sel, asof) : '<div class="panel"><p class="note">Select a line.</p></div>'}</div>
+  <section class="panel"><h2>Auto-cleared this week: ${valid.length} boundary deliveries with a valid approval</h2>
+  <div class="tw"><table><thead><tr><th>Invoice line</th><th>Supply</th><th>Approval</th><th>Window</th><th>Approver</th><th class="num">Value ₹</th><th>Service credit</th></tr></thead><tbody>
+  ${valid.slice(0, 6).map(v => `<tr><td class="mono">${v[0]}</td><td class="mono">${v[3]} (${v[4]}) → ${v[5]} (${v[6]})</td><td class="mono">${v[10]}</td><td>${dsh(v[11])}–${dsh(v[12])}</td><td class="mono">${v[13]}</td><td class="num">${inr(v[9])}</td><td><span class="chip c-info">Scorecard credit, after finance review</span></td></tr>`).join('') || '<tr><td colspan="7" class="note">None this week.</td></tr>'}
+  </tbody></table></div></section>`;
+}
+function qDetail(l, asof) {
+  const apps = S.d.approvals.filter(a => a[1] === l.dist && a[2] === l.outlet && a[3] === l.cat).sort((a, b) => a[4] < b[4] ? -1 : 1);
+  const reason = { T1: 'An approval covers this date, but its ID is missing on the invoice.', T2: 'Supply continued after the last approval for this pair expired.', T3: 'This pair was approved before, but not for this date.', T4: 'No approval history for this distributor, outlet and category.' }[l.tier];
+  const evid = { T1: 'None. The register ID is linked automatically.', T2: 'Extension request and proof of delivery.', T3: 'Reason for supplying outside the window, and proof of delivery.', T4: 'Proof of delivery, the home distributor\'s gap that week, and the retailer\'s request.' }[l.tier];
+  const st = qStatus(l), mgr = 'MGR0' + l.out.slice(-1);
+  const prior = apps.filter(a => a[5] < l.date).pop();
+  return `<section class="panel"><div class="row" style="justify-content:space-between"><h2 class="mono">${l.line}</h2>${tierChip(l.tier)}</div>
+  <dl class="kv"><dt>Invoice</dt><dd>${dsh(l.date)} · ${l.cat}, ${esc(P[l.sku].desc)} · ${l.cases} cases · ₹${inr(l.val)}</dd>
+  <dt>Outlet and distributor</dt><dd class="mono">${l.outlet} (${l.out}) ← ${l.dist} (${l.sup})${l.border ? ' · border outlet' : ''}</dd>
+  <dt>Permission in force</dt><dd>${l.dist} may serve ${l.sup} only for ${l.cat}; ${l.outlet} belongs to ${l.out}.</dd>
+  <dt>Reason for review</dt><dd>${reason}${prior ? ` Last approval ${prior[0]} ended ${dsh(prior[5])}, ${days(prior[5], l.date)} days before.` : ''}</dd>
+  <dt>Evidence needed</dt><dd>${evid}</dd>
+  <dt>Owner</dt><dd>${mgr} (outlet territory) · target 7 days · age ${(n => n + (n === 1 ? ' day' : ' days'))(Math.max(0, days(addDays(l.date, 1), asof)))}</dd>
+  <dt>Approvals for this pair</dt><dd>${apps.length ? apps.map(a => `<span class="mono">${a[0]}</span> ${dsh(a[4])}–${dsh(a[5])} (${a[6]})`).join('<br>') : 'None on the register.'}</dd>
+  <dt>Resolution</dt><dd>${stChip(st)}${S.q[l.line] && S.q[l.line].note ? ' · ' + esc(S.q[l.line].note) : ''}</dd></dl>
+  <label class="ctl" for="qnote">Decision note (kept in the audit log)<textarea id="qnote" rows="2" placeholder="For example: retailer request on file, PoD checked"></textarea></label>
+  <div class="row">${['Evidence requested', 'Extension approved', 'Closed - legitimate', 'Escalated - unauthorised'].map(s => `<button class="btn ${s.startsWith('Closed') || s.startsWith('Extension') ? 'pri' : s.startsWith('Escalated') ? 'dan' : ''}" data-act="q" data-id="${l.line}" data-s="${s}">${s.replace(' - ', ': ')}</button>`).join('')}</div>
+  <p class="note">Delivery is never blocked while the item is open. Repeated T4 for the same pair (more than 3 in 4 weeks) escalates to the regional head.</p></section>`;
+}
+
+function vScheme() {
+  const f = S.filt;
+  const all = CL.filter(c => c.sch === f.scheme);
+  const lines = all.filter(c => c.first);
+  const ent = lines.reduce((a, c) => a + c.ent, 0), paidH = all.reduce((a, c) => a + c.paidHist, 0), pay = all.reduce((a, c) => a + c.payable, 0), av = all.reduce((a, c) => a + c.avoided, 0), owed = all.reduce((a, c) => a + c.short, 0);
+  let rows = all.filter(c => f.flag === 'all' ? true : f.flag === 'flagged' ? c.flag !== 'OK' : f.flag === 'owed' ? c.short > 0 : c.flag === f.flag);
+  const per = 40, pages = Math.max(1, Math.ceil(rows.length / per)); f.page = Math.min(f.page, pages - 1);
+  const sel = CL.find(c => c.id === S.sel.cl) || rows[0]; if (sel) S.sel.cl = sel.id;
+  const R = S.d.rules.find(r => r[0] === f.scheme);
+  return `<div><h1>Scheme payout check</h1><p class="sub">Entitlement is rebuilt from the scheme rule for every invoice line. A distributor is paid at most once per line. Retailer benefit comes from the invoice discount and credit notes, so a reimbursement is never taken as proof the retailer was paid.</p></div>
+  <div class="row"><div class="seg" role="group" aria-label="Scheme">${S.d.rules.map(r => `<button data-act="filt" data-f="scheme" data-v="${r[0]}" aria-pressed="${f.scheme === r[0]}">${r[0]} ${r[1]}</button>`).join('')}</div>
+  <div class="seg" role="group" aria-label="Flag">${[['flagged', 'Flagged'], ['Duplicate', 'Duplicates'], ['Over-claim', 'Over-claims'], ['owed', 'Owed to retailer'], ['all', 'All']].map(([v, l]) => `<button data-act="filt" data-f="flag" data-v="${v}" aria-pressed="${f.flag === v}">${l}</button>`).join('')}</div></div>
+  <p class="note">${R[0]}: ${R[1]}, invoices ${dsh(R[2])}–${dsh(R[3])}, at least ${R[4]} cases, ₹${R[5]} per case. T04 + T05 outlets.</p>
+  <div class="tiles"><div class="tile"><span class="k">Rebuilt entitlement</span><span class="v">₹${lakh(ent)}</span><span class="d">${inr(lines.length)} eligible lines</span></div>
+  <div class="tile"><span class="k">Paid to distributors</span><span class="v">₹${lakh(paidH)}</span><span class="d">as recorded</span></div>
+  <div class="tile"><span class="k">Payable under the rule</span><span class="v">₹${lakh(pay)}</span><span class="d">never above entitlement</span></div>
+  <div class="tile"><span class="k">Overpayment prevented</span><span class="v good">₹${lakh(av)}</span><span class="d">${all.filter(c => c.flag === 'Duplicate').length} duplicates · ${all.filter(c => c.flag === 'Over-claim').length} over-claims</span></div>
+  <div class="tile"><span class="k">Owed to retailers</span><span class="v warnc">₹${lakh(owed)}</span><span class="d">an obligation, not a saving</span></div></div>
+  <div class="split wide"><div class="panel" style="padding:0;gap:0"><div class="tw" style="border:0;max-height:470px"><table><thead><tr><th>Claim</th><th>Invoice line</th><th class="num">Claimed</th><th class="num">Entitled</th><th class="num">Payable</th><th>Check</th><th>Retailer</th></tr></thead><tbody>
+  ${rows.slice(f.page * per, f.page * per + per).map(c => `<tr data-pick="cl" data-id="${c.id}" class="${sel && c.id === sel.id ? 'sel' : ''}"><td class="mono">${c.id}</td><td class="mono">${c.line}</td><td class="num">${inr(c.claimed)}</td><td class="num">${inr(c.ent)}</td><td class="num">${inr(c.payable)}</td><td>${flagChip(c)}</td><td>${stateChip(c)}</td></tr>`).join('') || '<tr><td colspan="7" class="note">Nothing in this view.</td></tr>'}
+  </tbody></table></div><div class="pager" style="padding:8px 12px"><span>${rows.length} claims</span><button class="btn" data-act="pg" data-d="-1" ${f.page ? '' : 'disabled'}>Previous</button><span>${f.page + 1} / ${pages}</span><button class="btn" data-act="pg" data-d="1" ${f.page < pages - 1 ? '' : 'disabled'}>Next</button></div></div>
+  ${sel ? clDetail(sel) : '<div class="panel"><p class="note">Select a claim.</p></div>'}</div>`;
+}
+function clDetail(c) {
+  const same = CL.filter(x => x.line === c.line), d = S.cl[c.id], R = S.d.rules.find(r => r[0] === c.sch);
+  return `<section class="panel"><div class="row" style="justify-content:space-between"><h2 class="mono">${c.line}</h2>${flagChip(c)}</div>
+  <div class="chain"><div><b>Rule</b>${c.sch} · ₹${R[5]}/case · min ${R[4]}</div><div><b>Invoice</b>${dsh(c.idate)} · ${c.cases} cases → ₹${inr(c.ent)}</div>
+  <div class="${same.length > 1 ? 'hl' : ''}"><b>Claims on line</b>${same.map(x => `<span class="mono">${x.id}</span> ₹${inr(x.claimed)} → pay ₹${inr(x.payable)}`).join('<br>')}</div>
+  <div class="${c.paidHist > c.payable ? 'hl' : 'ok'}"><b>Paid historically</b>₹${inr(c.paidHist)} (${c.status})</div>
+  <div class="${c.evid >= c.ent ? 'ok' : 'hl'}"><b>Retailer benefit</b>On invoice ₹${inr(c.onInv)}${c.cn ? `<br>${c.cn} ₹${inr(c.crAll)} on ${dsh(c.cnDate)}${c.cnDate > '2026-10-04' ? ' (late)' : ''}` : '<br>No credit note'}</div>
+  <div class="${c.state === 'Evidenced' ? 'ok' : 'hl'}"><b>State</b>${c.state}${c.short ? ' · ₹' + inr(c.short) + ' owed' : ''}</div></div>
+  <dl class="kv"><dt>Outlet and distributor</dt><dd class="mono">${c.outlet} ← ${c.dist} · ${c.sku}</dd><dt>Decision</dt><dd>${d ? '<span class="chip c-ok">' + esc(d) + '</span>' : 'Not yet released'}</dd></dl>
+  <div class="row">${c.flag === 'Duplicate' ? `<button class="btn dan" data-act="cl" data-id="${c.id}" data-s="Blocked as duplicate">Block duplicate</button>` : `<button class="btn pri" data-act="cl" data-id="${c.id}" data-s="Released ₹${inr(c.payable)}">Release ₹${inr(c.payable)}</button>`}
+  ${c.short ? `<button class="btn" data-act="cl" data-id="${c.id}" data-s="Retailer SMS sent; top-up credit requested (v2)">Request ₹${inr(c.short)} top-up for retailer</button>` : ''}
+  ${c.avoided ? `<button class="btn" data-act="cl" data-id="${c.id}" data-s="Debit note ₹${inr(c.avoided)} raised">Raise debit ₹${inr(c.avoided)}</button>` : ''}</div>
+  <p class="note">A correction is appended as a new version that references the original. Nothing is overwritten. The retailer gets the amount by SMS with a 21-day dispute window.</p></section>`;
+}
+
+function vOrders() {
+  const o = S.ord, c = orderCalc(o.dist, o.z, o.cut / 100, o.lt), d = DIST[o.dist], sent = S.orders[o.dist];
+  const opts = Object.values(DIST).map(x => `<option value="${x.id}" ${x.id === o.dist ? 'selected' : ''}>${x.id} · ${x.city} · ${x.scope}</option>`).join('');
+  return `<div><h1>Order desk: week of 5 Oct</h1><p class="sub">Order-up-to S = F × P + z × σ × √P, with P = 1 + lead time ÷ 7. Orders round up to 2-case multiples, then scale down to fit credit headroom and storage. Change a constraint and the order recomputes.</p></div>
+  <div class="panel"><div class="row" style="gap:18px">
+    <label class="ctl" for="o-dist">Distributor<select id="o-dist" data-in="dist">${opts}</select></label>
+    <label class="ctl" for="o-z">Safety factor z <output>${o.z.toFixed(2)}</output><input id="o-z" type="range" min="0.8" max="1.65" step="0.01" value="${o.z}" data-in="z"></label>
+    <label class="ctl" for="o-cut">Credit cut <output>${o.cut}%</output><input id="o-cut" type="range" min="0" max="40" step="5" value="${o.cut}" data-in="cut"></label>
+    <label class="ctl" for="o-lt">Extra lead time <output>${o.lt} days</output><input id="o-lt" type="range" min="0" max="3" step="1" value="${o.lt}" data-in="lt"></label>
+  </div></div>
+  <div class="tiles"><div class="tile"><span class="k">Final order</span><span class="v">${inr(c.finC)} cases</span><span class="d">₹${lakh(c.finV)} at landed cost</span></div>
+  <div class="tile"><span class="k">Credit headroom</span><span class="v ${c.head < c.ordV ? 'bad' : ''}">₹${lakh(c.head)}</span><span class="d">limit ₹${lakh(d.limit * (1 - o.cut / 100))} − used − stock</span></div>
+  <div class="tile"><span class="k">Storage room</span><span class="v">${inr(c.room)} cases</span><span class="d">of ${inr(d.cap)}</span></div>
+  <div class="tile"><span class="k">Binding cap</span><span class="v">${c.bind}</span><span class="d">scale ${c.scale.toFixed(2)}</span></div></div>
+  <div class="tw"><table><thead><tr><th>SKU</th><th class="num">F / wk</th><th class="num">σ</th><th class="num">Lead d</th><th class="num">S</th><th class="num">Stock</th><th class="num">Rounded</th><th class="num">Final</th><th class="num">Cover wks</th><th>Same-city partner</th></tr></thead><tbody>
+  ${c.rows.map(r => `<tr><td>${r.sku} <span class="note">${esc(P[r.sku].desc)}</span></td><td class="num">${r.F.toFixed(1)}</td><td class="num">${r.sig.toFixed(1)}</td><td class="num">${r.L + o.lt}</td><td class="num">${r.Sx.toFixed(1)}</td><td class="num">${r.stock}</td><td class="num">${r.rnd}</td><td class="num"><b>${r.fin}</b></td><td class="num">${r.cover.toFixed(1)}</td><td class="mono">${r.partner} · ${r.pstock} cases</td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="row"><button class="btn pri" data-act="send">${sent ? 'Send again' : 'Send order to ' + d.node}</button><span class="note">${sent ? 'Sent ' + inr(sent.c) + ' cases. Sending the same order again is ignored: the event key is distributor + week.' : 'Forecast and order are advisory; the distributor can edit within the caps.'}</span></div>`;
+}
+
+function vLab() {
+  const fr = S.d.lab.frontier, ours = fr.filter(r => r.policy.startsWith('Ours')).sort((a, b) => a.z - b.z), cur = ours.find(r => Math.abs(r.z - S.z) < 1e-6) || ours[ours.length - 1];
+  const iv = S.d.lab.invest, i = S.inv, up = iv.upfront - (i.c04 ? 0 : 220000), rec = iv.recurring - (i.c04 ? 0 : 55000);
+  const gross = (iv.svc + (i.xs ? iv.xsell : 0) + iv.trip + iv.err) * i.adopt / 100 * i.sav / 100, net = gross - rec, y1 = gross * i.ramp / 100 - rec;
+  const npv = -up + y1 / 1.12 + net / 1.12 ** 2 + net / 1.12 ** 3, rel = iv.baseline_stock * i.adopt / 100 * i.sav / 100;
+  const pd = S.d.lab.pilot;
+  const scen = [['Distributor credit −20%', 'Fill holds at 98.9% as redirects rise; stock −25%. 3 of 64 distributors defer cross-sell.'], ['Lead time +2 days', 'At z 1.28 stock is +3% vs actual (fill 99.6%). Set z to 0.8: −19% stock at 99.1% fill.'],
+    ['Severe upstream cuts ×2', 'Fill 98.3%; redirects rise from 18.1k to 24.0k cases. Joint cuts of both partners are the limit.'], ['Vehicle capacity 450 → 300', 'Fixed-trip saving falls from ₹7.3 L to ₹2.5 L a year; stock and fill unchanged.'],
+    ['Year-one budget ₹15 L', 'Drop C04 (₹2.75 L). The rules alone still give −18.8% stock at 99.0% fill.'], ['AI switched off', '4-week average with the same rules: −18.8% stock at 99.0% fill.']];
+  return `<div><h1>Constraint lab</h1><p class="sub">Backtest results on the last four weeks, with upstream cuts replayed exactly. Use it when a constraint changes.</p></div>
+  <section class="panel"><h2>Safety factor: stock against fill</h2>
+  <div class="seg" role="group" aria-label="Safety factor">${ours.map(r => `<button data-act="z" data-v="${r.z}" aria-pressed="${r === cur}">z ${r.z.toFixed(2)}</button>`).join('')}</div>
+  <div class="tiles"><div class="tile"><span class="k">Holdout fill</span><span class="v">${pct(cur.hold_fill)}</span><span class="d">guardrail 97%</span></div>
+  <div class="tile"><span class="k">Holdout stock vs actual</span><span class="v good">${sgn(cur.hold_vs_actual)}</span><span class="d">includes removing the forward buy</span></div>
+  <div class="tile"><span class="k">Clean weeks vs actual</span><span class="v ${cur.clean_vs_actual <= -0.15 ? 'good' : 'warnc'}">${sgn(cur.clean_vs_actual)}</span><span class="d">13 weeks without forward-buy effects</span></div>
+  <div class="tile"><span class="k">Recovered contribution</span><span class="v">₹${lakh(cur.net_contrib_22wk)}</span><span class="d">net, 22 weeks</span></div></div>
+  <p class="note">The baseline 4-week average gives ${sgn(fr[1].hold_vs_actual)} stock at ${pct(fr[1].hold_fill)} fill; rules without AI give ${sgn(fr[2].hold_vs_actual)} at ${pct(fr[2].hold_fill)}.</p></section>
+  <section class="panel"><h2>If a constraint changes</h2><div class="tw"><table><tbody>${scen.map(s => `<tr><td><b>${s[0]}</b></td><td style="white-space:normal">${s[1]}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="panel"><h2>Investment, DS Group view</h2><div class="row" style="gap:18px">
+    <label class="ctl" for="i-ad">Adoption <output>${i.adopt}%</output><input id="i-ad" type="range" min="20" max="100" step="5" value="${i.adopt}" data-inv="adopt"></label>
+    <label class="ctl" for="i-sv">Savings achieved <output>${i.sav}%</output><input id="i-sv" type="range" min="25" max="100" step="5" value="${i.sav}" data-inv="sav"></label>
+    <label class="ctl" for="i-rp">Year-one ramp <output>${i.ramp}%</output><input id="i-rp" type="range" min="0" max="100" step="5" value="${i.ramp}" data-inv="ramp"></label>
+    <label class="ctl" for="i-c4"><span>Buy C04 model</span><input id="i-c4" type="checkbox" ${i.c04 ? 'checked' : ''} data-inv="c04"></label>
+    <label class="ctl" for="i-xs"><span>Add cross-sell upside (30%, unproven)</span><input id="i-xs" type="checkbox" ${i.xs ? 'checked' : ''} data-inv="xs"></label></div>
+  <div class="tiles"><div class="tile"><span class="k">Year-one cost</span><span class="v">₹${lakh(up + rec)}</span><span class="d">cap ₹18.0 L · pilot inside</span></div>
+  <div class="tile"><span class="k">Steady net benefit</span><span class="v">₹${lakh(net)}</span><span class="d">per year</span></div><div class="tile"><span class="k">Year one net</span><span class="v">₹${lakh(y1)}</span><span class="d">after ramp</span></div>
+  <div class="tile"><span class="k">3-year NPV at 12%</span><span class="v ${npv < 0 ? 'bad' : 'good'}">₹${lakh(npv)}</span><span class="d">stock release excluded</span></div>
+  <div class="tile"><span class="k">Stock release, once</span><span class="v">₹${lakh(rel * 0.0819)}–${lakh(rel * 0.225)}</span><span class="d">distributor cash, clean-week to all-week</span></div></div></section>
+  <section class="panel"><h2>Pilot evidence design</h2><p class="note" style="font-size:13px">Stepped wedge by city: 8 pilot cities switch on in two random waves of 4, stratified by territory (${pd.placebo.assignments} possible assignments). A placebo test on history gives a minimum detectable effect of ${pct(pd.placebo.mde, 1)} at city level. Every 7-week window that includes a forward-buy week clears −15% (worst ${sgn(pd.gate_windows.worst)}). Controls T03 + T06 exclude the ${pct(pd.contam.t03_from_t04, 1)} of lines that cross the pilot boundary.</p></section>`;
+}
+
+// ---------- cross-sell: randomised 50/50 outlet test (assignment by outlet so all SKUs of an outlet share one arm)
+const ARM = {};   // outlet -> arm, from the seed-2026 randomisation shared with the Excel 5_CrossSell_Test tab
+const armOf = o => ARM[o];
+const xsKey = r => r[0] + '|' + r[4];
+function vXsell() {
+  const X = S.xs, all = S.d.xsell, cities = [...new Set(all.map(r => r[1]))].sort();
+  const rows = all.filter(r => (X.city === 'all' || r[1] === X.city) && (X.arm === 'all' || armOf(r[0]) === X.arm));
+  const test = all.filter(r => armOf(r[0]) === 'Test'), ctl = all.filter(r => armOf(r[0]) === 'Control');
+  const outT = new Set(test.map(r => r[0])).size, outC = new Set(ctl.map(r => r[0])).size;
+  const conv = X.conv / 100, exp = test.reduce((a, r) => a + r[6] * 52 * r[7], 0) * conv * 0.5;
+  const dec = Object.values(X.out), acc = dec.filter(v => v === 'Accepted').length;
+  const pg = 25, page = rows.slice(X.page * pg, X.page * pg + pg), nPg = Math.max(1, Math.ceil(rows.length / pg));
+  const dists = Object.entries(S.d.xsell_dist);
+  return `<div><h1>Cross-sell test: ${inr(all.length)} outlet-SKU gaps in the pilot</h1>
+  <p class="sub">A pair is eligible when at least half of the same-type outlets in the same city already buy the SKU and the specialist distributor can fund it. History says this rule does <b>not</b> predict which outlets start buying on their own (AUC ${S.d.evidence.xsbt.auc.toFixed(2)}), and ${pct(S.d.evidence.xsbt.selected_uptake, 0)} of eligible gaps closed unpitched within 13 weeks. So only the lift of the test arm over the control arm counts as value. Outlets are randomised 50/50 (seed 2026, same as the Excel tab); no territory or category permission changes.</p></div>
+  <div class="tiles">
+    <div class="tile"><span class="k">Test arm</span><span class="v">${outT} outlets</span><span class="d">${inr(test.length)} pairs to pitch</span></div>
+    <div class="tile"><span class="k">Control arm</span><span class="v">${outC} outlets</span><span class="d">${inr(ctl.length)} pairs, no pitch</span></div>
+    <div class="tile"><span class="k">Measured conversion</span><span class="v">${dec.length ? pct(acc / dec.length, 0) : '–'}</span><span class="d">${acc} accepted of ${dec.length} pitches logged</span></div>
+    <div class="tile"><span class="k">Upside if the test wins</span><span class="v">₹${lakh(exp)}</span><span class="d">per year, test arm, at ${X.conv}% incremental conversion and 50% cannibalisation. Not in the base case</span></div>
+  </div>
+  <div class="panel"><div class="row" style="gap:18px">
+    <label class="ctl" for="x-conv">Conversion assumption <output>${X.conv}%</output><input id="x-conv" type="range" min="10" max="30" step="10" value="${X.conv}" data-xs="conv"></label>
+    <label class="ctl" for="x-city">City<select id="x-city" data-xs="city"><option value="all">All pilot cities</option>${cities.map(c => `<option ${c === X.city ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+    <div class="ctl">Arm<div class="seg" role="group" aria-label="Arm">${['Test', 'Control', 'all'].map(a => `<button data-act="xs-arm" data-v="${a}" aria-pressed="${X.arm === a}">${a === 'all' ? 'Both' : a}</button>`).join('')}</div></div>
+  </div><p class="note">Conversion is the one input the pilot measures: the day-90 read compares new-category sales in test vs control outlets.</p></div>
+  <div class="split wide">
+    <div class="tw"><table><thead><tr><th>Outlet</th><th>City · type</th><th>SKU</th><th class="num">Peers carrying</th><th class="num">Cases / wk</th><th>Arm</th><th>Pitch result</th></tr></thead><tbody>
+    ${page.map(r => { const k = xsKey(r), a = armOf(r[0]), o = X.out[k];
+      return `<tr><td class="mono">${r[0]}</td><td>${esc(r[1])} · ${esc(r[2])}</td><td>${r[4]} <span class="note">${esc(P[r[4]].desc)}</span></td><td class="num">${pct(r[5], 0)}</td><td class="num">${r[6].toFixed(2)}</td>
+      <td>${a === 'Test' ? '<span class="chip c-info">Test</span>' : '<span class="chip c-mute">Control</span>'}</td>
+      <td>${a === 'Control' ? '<span class="note">No pitch (control)</span>' : o ? `<span class="chip ${o === 'Accepted' ? 'c-ok' : 'c-warn'}">${o}</span>` : `<button class="btn" data-act="xs" data-k="${k}" data-s="Accepted">Accepted</button> <button class="btn" data-act="xs" data-k="${k}" data-s="Declined">Declined</button>`}</td></tr>`; }).join('') || '<tr><td colspan="7" class="note">No pairs for this filter.</td></tr>'}
+    </tbody></table>
+    <div class="pager"><span>Page ${X.page + 1} of ${nPg} · ${inr(rows.length)} pairs</span><button class="btn" data-act="xs-pg" data-d="-1" ${X.page === 0 ? 'disabled' : ''}>Previous</button><button class="btn" data-act="xs-pg" data-d="1" ${X.page >= nPg - 1 ? 'disabled' : ''}>Next</button></div></div>
+    <section class="panel"><h2>Can the distributor fund it?</h2><p class="note">Extra stock = two weeks of expected cases at landed cost, checked against credit headroom after peak stock, also with 20% less credit, and against storage.</p>
+    <div class="tw"><table><thead><tr><th>Distributor</th><th class="num">Extra stock</th><th>Credit</th><th>Credit −20%</th><th>Storage</th></tr></thead><tbody>
+    ${dists.map(([d, v]) => `<tr><td class="mono">${d}</td><td class="num">₹${inr(v[3])}</td><td>${v[0] >= 0 ? '<span class="chip c-ok">Pass</span>' : '<span class="chip c-crit">Fail</span>'}</td><td>${v[1] >= 0 ? '<span class="chip c-ok">Pass</span>' : '<span class="chip c-crit">Defer</span>'}</td><td>${v[2] >= 0 ? '<span class="chip c-ok">Pass</span>' : '<span class="chip c-crit">Fail</span>'}</td></tr>`).join('')}
+    </tbody></table></div></section>
+  </div>`;
+}
+
+// ---------- evidence: does each claim hold, and what kind of evidence is it?
+function vEvidence() {
+  const E = S.d.evidence, W = E.windows, name = { ma4: 'Rules only: 4-week average', 'pooled0.4': 'Production: pooled territory model', lightgbm: 'LightGBM alone', random_forest: 'Random forest alone', croston_sba: 'Croston-SBA (intermittent)', ensemble: 'Challenger: pooled + LightGBM blend' };
+  const ord = ['ma4', 'croston_sba', 'pooled0.4', 'lightgbm', 'random_forest', 'ensemble'], wk = ['w11_14', 'w15_18', 'w19_22', 'w23_26'];
+  const XB = E.xsbt, SC = E.scale;
+  const byM = Object.fromEntries(W.map(r => [r.model, r]));
+  const beats = (a, b) => wk.filter(w => byM[a][w] < byM[b][w]).length;
+  const R = E.redirect, p0 = R.policies['None'], p1 = R.policies['1.0'], sj = E.sensj;
+  const maxN = Math.max(...E.sens.map(s => Math.abs(s.npv_L)));
+  return `<div><h1>Evidence and model</h1><p class="sub">Every number here comes from the backtest and audit scripts in 6_Code (evidence workbook tabs E10–E13). Simulated results are backtests on the case history, not live results.</p></div>
+  <section class="panel"><h2>Does the AI earn its place? Stock vs actual at the same 99.0% fill, four rolling 4-week windows</h2>
+  <div class="tw"><table><thead><tr><th>Forecast inside the same rules</th>${wk.map(w => `<th class="num">Wks ${w.slice(1).replace('_', '–')}</th>`).join('')}<th class="num">Mean</th></tr></thead><tbody>
+  ${ord.map(m => `<tr ${m === 'pooled0.4' || m === 'ensemble' ? 'class="sel"' : ''}><td>${name[m]}</td>${wk.map(w => `<td class="num">${sgn(byM[m][w])}</td>`).join('')}<td class="num"><b>${sgn(byM[m].mean)}</b></td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="note">The production model holds less stock than rules alone in ${beats('pooled0.4', 'ma4')} of 4 windows (${((byM.ma4.mean - byM['pooled0.4'].mean) * 100).toFixed(1)} points less on average). Promotion rule, judged on weeks 11–22 only: a challenger must beat the production model on average and lose no window by more than 0.5 points. LightGBM alone and the random forest each lose weeks 15–18 by about 2 points and fail. The equal-weight blend (no fitted weights) passes: ${((byM['pooled0.4'].mean - byM.ensemble.mean) * 100).toFixed(1)} points less stock on average, ${((byM.ma4.mean - byM.ensemble.mean) * 100).toFixed(1)} points less than rules alone, and the holdout confirms it. It runs in shadow during the pilot and goes live if it wins there too. Every forecast uses only earlier weeks; a deliberately leaky model scores WAPE ${E.accuracy.find(a => a.model === 'LEAKY_lightgbm').wf_wape.toFixed(3)}, which is what leakage would look like.</p>
+  <div class="tw"><table><thead><tr><th>Forecast accuracy, walk-forward weeks 9–26</th><th class="num">WAPE</th><th class="num">Bias</th><th class="num">Holdout WAPE</th><th class="num">Spice</th><th class="num">Confectionery</th><th class="num">Intermittent</th></tr></thead><tbody>
+  ${E.accuracy.filter(a => a.model !== 'LEAKY_lightgbm').map(a => `<tr><td>${esc(name[a.model] || a.model)}</td><td class="num">${a.wf_wape.toFixed(3)}</td><td class="num">${sgn(a.wf_bias)}</td><td class="num">${a.hold_wape.toFixed(3)}</td><td class="num">${a.wape_Spice.toFixed(3)}</td><td class="num">${a.wape_Confectionery.toFixed(3)}</td><td class="num">${a['wape_intermittent/lumpy'].toFixed(3)}</td></tr>`).join('')}
+  </tbody></table></div></section>
+  <div class="split">
+  <section class="panel"><h2>Redirects: what is real, what it costs</h2><dl class="kv">
+    <dt>Upper bound</dt><dd>${inr(R.upper_bound_cases)} of ${inr(R.gap_cases)} lost cases had stock at the in-city partner (history)</dd>
+    <dt>Monetised</dt><dd>Only the simulated net recovery: ₹${lakh(p0.net_contrib_22w)} contribution in 22 weeks, after the donor's own demand and later weeks</dd>
+    <dt>Cost to DS Group</dt><dd>None: the order is re-booked with the outlet's other authorised distributor, which delivers on its own route</dd>
+    <dt>Donor, illustrative dedicated trip</dt><dd>A dedicated vehicle per pair-week would cost ₹${lakh(p0.worst_case_trip_cost_22w)}; the donor’s modeled gross margin is ₹${lakh(p0.donor_margin_on_redirects_22w)} on those cases (${p0.donor_margin_to_trip_cost.toFixed(1)}×)</dd>
+    <dt>Donor protected?</dt><dd>Donor fill the week after donating: ${pct(p0.donor_fill_week_after)}. Keeping a one-week buffer at the donor cuts network fill to ${pct(p1.network_fill_wk5_26)} without helping it, so no buffer is kept</dd>
+    <dt>Contention</dt><dd>Every city-SKU has exactly two authorised distributors: one donor, one receiver</dd>
+    <dt>Expiry</dt><dd>${pct(R.expiry.share_lt30pct, 0)} of saleable stock has under 30% shelf life left; redirects ship first-expiry-first-out within the retailer's acceptance window</dd>
+  </dl></section>
+  <section class="panel"><h2>3-year NPV under each sensitivity, ₹ lakh</h2>
+  <div class="tw"><table><tbody>${E.sens.map(s => `<tr><td>${esc(s.group)}</td><td>${esc(s.case)}</td><td class="num">${s.npv_L.toFixed(1)}</td><td style="width:38%"><div style="height:8px;border-radius:4px;background:${s.npv_L < 0 ? 'var(--crit)' : 'var(--accent)'};width:${Math.max(2, Math.abs(s.npv_L) / maxN * 100)}%"></div></td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Base case excludes cross-sell. Break-even adoption ${pct(sj.break_even_adoption, 0)}; ${pct(sj.break_even_adoption_with_xsell30, 0)} if the cross-sell upside is proven at 30%.</p></section></div>
+  <div class="split">
+  <section class="panel"><h2>Cross-sell: what history can and cannot tell us</h2><dl class="kv">
+    <dt>Organic uptake</dt><dd>${pct(XB.selected_uptake, 0)} of eligible gaps (peer share ≥50%) closed without any pitch within 13 weeks; ${pct(XB.rest_uptake, 0)} of the others did</dd>
+    <dt>Peer score</dt><dd>AUC ${XB.auc.toFixed(2)} for organic uptake: no better than chance</dd>
+    <dt>Any model?</dt><dd>LightGBM ${XB.probe.lgbm_auc.toFixed(2)}, logistic regression ${XB.probe.logreg_auc.toFixed(2)} on a time-split test (train weeks 1–17, test weeks 18–26). No signal in this data</dd>
+    <dt>Therefore</dt><dd>No model ships for cross-sell; the eligibility rule keeps pitches relevant and fundable, and only test-minus-control lift is counted, after the pilot</dd>
+  </dl></section>
+  <section class="panel"><h2>Does it scale? Weekly decision run, laptop, timed</h2>
+  <div class="tw"><table><thead><tr><th class="num">Distributors</th><th class="num">Series</th><th class="num">Scheme lines</th><th class="num">Seconds</th></tr></thead><tbody>
+  ${['1', '10', '50', '130'].map(k => `<tr><td class="num">${inr(SC[k].distributors)}</td><td class="num">${inr(SC[k].series)}</td><td class="num">${inr(SC[k].invoice_lines_scheme)}</td><td class="num">${SC[k].total_s.toFixed(2)}</td></tr>`).join('')}
+  </tbody></table></div><p class="note">Forecast, order-up-to with caps, redirect and scheme engine. The LightGBM challenger refit on ${inr(SC.lgbm_rows_130x)} rows takes ${SC.lgbm_refit_130x_s.toFixed(1)} s. The case data is tiled to build larger networks, so only the time is meaningful.</p></section></div>
+  <section class="panel"><h2>What kind of evidence is each number?</h2><div class="tw"><table><thead><tr><th>Claim</th><th>Value</th><th>Evidence class</th></tr></thead><tbody>
+  ${sj.classes.map(c => `<tr><td style="white-space:normal">${esc(c.item)}</td><td class="mono">${esc(c.value)}</td><td style="white-space:normal">${c.cls.startsWith('Demonstrated') ? '<span class="chip c-ok">Demonstrated</span>' : c.cls.startsWith('Backtest') ? '<span class="chip c-info">Backtest</span>' : c.cls.startsWith('Assumption') ? '<span class="chip c-warn">Assumption</span>' : '<span class="chip c-mute">Projection</span>'} ${esc(c.cls)}</td></tr>`).join('')}
+  </tbody></table></div></section>`;
+}
+
+function vAudit() {
+  const sy = S.sync;
+  return `<div><h1>Audit log</h1><p class="sub">Every decision is an append-only event keyed by its business key. A repeat of the same event is ignored, so retries never create a second sale, payment or approval.</p></div>
+  <section class="panel"><div class="row" style="justify-content:space-between"><h2>Device sync: 90 transmissions from distributor phones</h2><button class="btn pri" data-act="sync">${S.synced ? 'Run the same sync again' : 'Process uploads'}</button></div>
+  ${sy ? `<p>Accepted <b class="mono">${sy.acc}</b> new invoice-line events · ignored <b class="mono">${sy.dup}</b> as duplicates (retries of an event already stored).</p>
+  <div class="tw"><table><thead><tr><th>Transmission</th><th>Invoice line</th><th>Uploaded</th><th>Attempt</th><th>Result</th></tr></thead><tbody>${sy.rows.slice(0, 12).map(r => `<tr><td class="mono">${r[0]}</td><td class="mono">${r[1]}</td><td class="mono">${r[2].replace('T', ' ')}</td><td class="num">${r[3]}</td><td>${r[5] ? '<span class="chip c-mute">Duplicate ignored</span>' : '<span class="chip c-ok">Stored</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">Phones queue invoice events while offline and send them on reconnect, sometimes twice. Process them to see the idempotent upsert.</p>'}</section>
+  <div class="tw"><table><thead><tr><th>Event</th><th>Time</th><th>By</th><th>Action</th><th>Record</th><th class="num">Version</th><th>Detail</th></tr></thead><tbody>
+  ${S.audit.map(e => `<tr><td class="mono">${e.id}</td><td class="mono">${e.t}</td><td>${esc(e.user)}</td><td>${esc(e.action)}</td><td class="mono">${esc(e.key)}</td><td class="num">v${e.v}</td><td style="white-space:normal">${esc(e.detail)}</td></tr>`).join('') || '<tr><td colspan="7" class="note">No decisions yet. Approve a redirect or clear an exception to see the trail.</td></tr>'}
+  </tbody></table></div>`;
+}
+
+function render() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+  document.querySelectorAll('.rail a').forEach(a => a.setAttribute('aria-current', a.dataset.v === v ? 'page' : 'false'));
+  $('#role').textContent = ROLES[v];
+  const say = S.say ? `<p class="say" role="note">${SAY[v]}</p>` : '';
+  view.innerHTML = say + { today: vToday, redirects: vRedirects, exceptions: vExceptions, scheme: vScheme, orders: vOrders, xsell: vXsell, lab: vLab, evidence: vEvidence, audit: vAudit }[v]();
+  badges();
+}
+
+view.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'), tr = e.target.closest('tr[data-pick]');
+  if (tr && !b) { S.sel[tr.dataset.pick] = tr.dataset.id; render(); return; }
+  if (!b) return;
+  const a = b.dataset.act;
+  if (a === 'goweek') { S.week = b.dataset.w; $('#wk').value = S.week; render(); }
+  if (a === 'red-ok' || a === 'red-no') {
+    const k = b.dataset.k;
+    const approved = a === 'red-ok';
+    let cases = 0;
+    let detail = 'Kept with home distributor';
+    if (approved) {
+      const card = b.closest('article');
+      const evidence = card.querySelector('[data-red-evidence]').value.trim();
+      const stock = card.querySelector('[data-red-stock]');
+      const room = card.querySelector('[data-red-room]');
+      if (!evidence || !stock.checkValidity() || !room.checkValidity() || !card.querySelector('[data-red-confirm]').checked) {
+        toast('Complete the replay evidence, carton limits and confirmations before recording a decision.');
+        return;
+      }
+      cases = Math.min(stock.valueAsNumber, room.valueAsNumber, Number(b.dataset.cap));
+      detail = `${cases} cases to partner distributor in replay. Evidence: ${evidence}. Eligible after reserve: ${stock.value}; vehicle room: ${room.value}.`;
+    }
+    const dec = approved ? 'Approved' : 'Rejected';
+    if (log('MGR05', 'Redirect ' + dec.toLowerCase(), k, detail)) {
+      S.red[k] = { dec, cases };
+      toast(approved ? `Replay decision recorded: ${cases} cases.` : 'Redirect rejected.');
+    }
+    render();
+  }
+  if (a === 'filt') { S.filt[b.dataset.f] = b.dataset.v; S.filt.page = 0; render(); }
+  if (a === 'pg') { S.filt.page += +b.dataset.d; render(); }
+  if (a === 'q') { const id = b.dataset.id, s = b.dataset.s, note = ($('#qnote') || {}).value || '';
+    if (log('MGR0' + (QI.find(l => l.line === id).out.slice(-1)), 'Exception: ' + s, id, note || 'No note')) { S.q[id] = { status: s, note }; toast(`${id}: ${s.replace(' - ', ': ')}.`); } render(); }
+  if (a === 'cl') { const id = b.dataset.id, s = b.dataset.s; if (log('Finance', s, id, CL.find(c => c.id === id).line)) { S.cl[id] = s; toast(`${id}: ${s}.`); } render(); }
+  if (a === 'send') { const o = S.ord, c = orderCalc(o.dist, o.z, o.cut / 100, o.lt);
+    if (log('Supply planner', 'Order sent', o.dist + '|2026-10-05', inr(c.finC) + ' cases, ₹' + lakh(c.finV))) { S.orders[o.dist] = { c: c.finC }; toast(`Order sent: ${inr(c.finC)} cases.`); } render(); }
+  if (a === 'z') { S.z = +b.dataset.v; render(); }
+  if (a === 'xs') { const k = b.dataset.k, s = b.dataset.s;
+    if (log('Salesperson', 'Cross-sell pitch: ' + s.toLowerCase(), k, armOf(k.split('|')[0]) + ' arm')) { S.xs.out[k] = s; toast(`${k.replace('|', ' · ')}: ${s.toLowerCase()}.`); } render(); }
+  if (a === 'xs-arm') { S.xs.arm = b.dataset.v; S.xs.page = 0; render(); }
+  if (a === 'xs-pg') { S.xs.page += +b.dataset.d; render(); }
+  if (a === 'sync') { const seen = S.synced ? new Set(S.d.uploads.map(u => u[1])) : new Set(); let acc = 0, dup = 0;
+    const rows = S.d.uploads.map(u => { const d = seen.has(u[1]); if (d) dup++; else { acc++; seen.add(u[1]); } return [...u, d]; });
+    S.sync = { acc, dup, rows: rows.filter(r => r[5]).concat(rows.filter(r => !r[5])) }; S.synced = true;
+    log('Integration', 'Device sync run ' + (S.audit.filter(e => e.action.startsWith('Device sync')).length + 1), 'Upload_Log', `${acc} stored, ${dup} duplicates ignored`); render(); }
+});
+view.addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.in) { S.ord[t.dataset.in] = t.dataset.in === 'dist' ? t.value : +t.value; render(); const f = document.getElementById(t.id); if (f && f.type === 'range') f.focus(); }
+  if (t.dataset.inv) { S.inv[t.dataset.inv] = t.type === 'checkbox' ? t.checked : +t.value; render(); const f = document.getElementById(t.id); if (f) f.focus(); }
+  if (t.dataset.xs) { S.xs[t.dataset.xs] = t.dataset.xs === 'conv' ? +t.value : t.value; S.xs.page = 0; render(); const f = document.getElementById(t.id); if (f) f.focus(); }
+});
+$('#wk').addEventListener('change', e => { S.week = e.target.value; S.sel.q = null; render(); });
+S.say = true;
+$('#say-toggle').addEventListener('change', e => { S.say = e.target.checked; render(); });
+window.addEventListener('hashchange', render);
+
+fetch('data.json').then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+  S.d = d;
+  d.meta.products.forEach(p => P[p[0]] = { cat: p[1], desc: p[2], landed: p[3], price: p[4], contrib: p[5] });
+  d.meta.distributors.forEach(x => DIST[x[0]] = { id: x[0], terr: x[1], city: x[2], scope: x[3], node: x[4], limit: x[5], used: x[6], cap: x[7] });
+  QI = qItems(); buildClaims(); d.xsell.forEach(r => ARM[r[0]] = r[10]);
+  $('#wk').innerHTML = d.meta.weeks.map(w => `<option value="${w}" ${w === S.week ? 'selected' : ''}>${dsh(w)} 2026</option>`).join('');
+  render();
+}).catch(err => { view.innerHTML = `<div class="panel"><h2>The pilot records did not load</h2><p class="note">Open this page through a web server so data.json can be read (for example run <span class="mono">python -m http.server</span> in this folder and visit localhost). Details: ${esc(err.message)}</p></div>`; });
+</script>
+
+</body>
+</html>
