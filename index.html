@@ -180,7 +180,7 @@ const SAY = {
   scheme: 'This screen rebuilds each invoice line\'s entitlement from the scheme rules and pays it once; a duplicate claim pays zero.',
   orders: 'This screen calculates next week\'s order from the forecast and caps it by credit and storage; change a constraint and it recalculates.',
   xsell: 'This screen runs cross-sell as a 50/50 test, logs every pitch result and measures conversion against the control arm.',
-  lab: 'This screen shows how stock, fill and NPV change when the safety factor, adoption or another constraint changes.',
+  lab: 'This screen shows how stock and fill change when the safety factor or another operating constraint changes.',
   evidence: 'This screen shows the proof: at the same 99% fill, our model holds 4.2 points less stock than rules alone in all four test windows.',
   audit: 'This screen logs every decision against its record, and a repeated upload is ignored, so a retry never creates a second sale.'
 };
@@ -453,16 +453,6 @@ function vLab() {
   <div class="tile"><span class="k">Recovered contribution</span><span class="v">₹${lakh(cur.net_contrib_22wk)}</span><span class="d">net, 22 weeks</span></div></div>
   <p class="note">The baseline 4-week average gives ${sgn(fr[1].hold_vs_actual)} stock at ${pct(fr[1].hold_fill)} fill; rules without AI give ${sgn(fr[2].hold_vs_actual)} at ${pct(fr[2].hold_fill)}.</p></section>
   <section class="panel"><h2>If a constraint changes</h2><div class="tw"><table><tbody>${scen.map(s => `<tr><td><b>${s[0]}</b></td><td style="white-space:normal">${s[1]}</td></tr>`).join('')}</tbody></table></div></section>
-  <section class="panel"><h2>Investment, DS Group view</h2><div class="row" style="gap:18px">
-    <label class="ctl" for="i-ad">Adoption <output>${i.adopt}%</output><input id="i-ad" type="range" min="20" max="100" step="5" value="${i.adopt}" data-inv="adopt"></label>
-    <label class="ctl" for="i-sv">Savings achieved <output>${i.sav}%</output><input id="i-sv" type="range" min="25" max="100" step="5" value="${i.sav}" data-inv="sav"></label>
-    <label class="ctl" for="i-rp">Year-one ramp <output>${i.ramp}%</output><input id="i-rp" type="range" min="0" max="100" step="5" value="${i.ramp}" data-inv="ramp"></label>
-    <label class="ctl" for="i-c4"><span>Buy C04 model</span><input id="i-c4" type="checkbox" ${i.c04 ? 'checked' : ''} data-inv="c04"></label>
-    <label class="ctl" for="i-xs"><span>Add cross-sell upside (30%, unproven)</span><input id="i-xs" type="checkbox" ${i.xs ? 'checked' : ''} data-inv="xs"></label></div>
-  <div class="tiles"><div class="tile"><span class="k">Year-one cost</span><span class="v">₹${lakh(up + rec)}</span><span class="d">cap ₹18.0 L · pilot inside</span></div>
-  <div class="tile"><span class="k">Steady net benefit</span><span class="v">₹${lakh(net)}</span><span class="d">per year</span></div><div class="tile"><span class="k">Year one net</span><span class="v">₹${lakh(y1)}</span><span class="d">after ramp</span></div>
-  <div class="tile"><span class="k">3-year NPV at 12%</span><span class="v ${npv < 0 ? 'bad' : 'good'}">₹${lakh(npv)}</span><span class="d">stock release excluded</span></div>
-  <div class="tile"><span class="k">Stock release, once</span><span class="v">₹${lakh(rel * 0.0819)}–${lakh(rel * 0.225)}</span><span class="d">distributor cash, clean-week to all-week</span></div></div></section>
   <section class="panel"><h2>Pilot evidence design</h2><p class="note" style="font-size:13px">Stepped wedge by city: 8 pilot cities switch on in two random waves of 4, stratified by territory (${pd.placebo.assignments} possible assignments). A placebo test on history gives a minimum detectable effect of ${pct(pd.placebo.mde, 1)} at city level. Every 7-week window that includes a forward-buy week clears −15% (worst ${sgn(pd.gate_windows.worst)}). Controls T03 + T06 exclude the ${pct(pd.contam.t03_from_t04, 1)} of lines that cross the pilot boundary.</p></section>`;
 }
 
