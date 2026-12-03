@@ -163,7 +163,6 @@ svg text { fill: var(--muted); font: 11px var(--f-body); }
     <a href="#xsell" data-v="xsell">Cross-sell test <span class="badge" id="b-xsell">0</span></a>
     <a href="#lab" data-v="lab">Constraint lab</a>
     <small>Control</small>
-    <a href="#evidence" data-v="evidence">Evidence and model</a>
     <a href="#audit" data-v="audit">Audit log <span class="badge" id="b-audit">0</span></a>
   </nav>
   <main id="view" aria-live="polite"><p class="note">Loading pilot records…</p></main>
@@ -171,7 +170,7 @@ svg text { fill: var(--muted); font: 11px var(--f-body); }
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
-const VIEWS = ['today', 'redirects', 'exceptions', 'scheme', 'orders', 'xsell', 'lab', 'evidence', 'audit'];
+const VIEWS = ['today', 'redirects', 'exceptions', 'scheme', 'orders', 'xsell', 'lab', 'audit'];
 // One line per screen: what the screen does
 const SAY = {
   today: 'This screen shows only the decisions that need a person this week; rules check every record in the background.',
